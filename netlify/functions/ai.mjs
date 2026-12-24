@@ -14,7 +14,7 @@ export default async (req) => {
     return reply(400, { code: "bad_request" });
   const parts = [{ text: prompt }];
   if (image) parts.push({ inline_data: { mime_type: "image/jpeg", data: image } });
-  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+  const model = (process.env.GEMINI_MODEL || "gemini-2.5-flash-lite").trim();
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
@@ -22,8 +22,12 @@ export default async (req) => {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    console.error(res.status, data.error?.message);
-    return reply(res.status, { code: res.status === 429 ? "rate_limited" : "gemini_" + res.status });
+    const message = data.error?.message || "Unknown Gemini API error";
+    console.error("Gemini request failed", { status: res.status, model, message });
+    return reply(res.status, {
+      code: res.status === 429 ? "rate_limited" : "gemini_" + res.status,
+      message,
+    });
   }
   const text = (data.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("");
   return reply(200, { text });
